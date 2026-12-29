@@ -93,6 +93,26 @@ if !HAS_BOOTLOADER!==1 if !HAS_PARTITIONS!==1 (
     echo   [INFO] App-only flash (no bootloader/partitions found)
 )
 
+:: ── Detect chip from bootloader header ──────────────────────
+:: Byte 12 of bootloader.bin is the chip ID: 0 = ESP32, 9 = ESP32-S3.
+:: ESP32 bootloader goes at 0x1000, ESP32-S3 bootloader at 0x0.
+set CHIP=auto
+set BL_OFFSET=0x1000
+set CHIP_ID=
+if !HAS_BOOTLOADER!==1 (
+    for /f "tokens=*" %%c in ('powershell -NoProfile -Command "[IO.File]::ReadAllBytes('%~dp0firmware\!DEVNAME!\bootloader.bin')[12]"') do set CHIP_ID=%%c
+    if "!CHIP_ID!"=="0" set CHIP=esp32
+    if "!CHIP_ID!"=="9" set CHIP=esp32s3& set BL_OFFSET=0x0
+    if "!CHIP!"=="auto" (
+        echo.
+        echo   [ERROR] Unknown chip in firmware\!DEVNAME!\bootloader.bin ^(ID !CHIP_ID!^)
+        echo.
+        pause
+        goto :STARTUP
+    )
+)
+echo   [OK] Chip: !CHIP!
+
 :: ── Detect flash size from partition file ───────────────────
 :: Default 4MB, auto-detect from partitions.bin size if available
 set FLASH_SIZE=detect
@@ -116,6 +136,7 @@ echo   ====================================================
 echo.
 echo   Device:     !DEVNAME!
 echo   Flash Mode: !FLASH_TYPE!
+echo   Chip:       !CHIP!
 echo   COM Port:   %COMPORT%
 echo.
 echo   Session:    !COUNT! OK  /  !FAIL_COUNT! FAILED
@@ -159,13 +180,13 @@ if "!FLASH_TYPE!"=="FULL" (
     if /i "!DEVNAME!"=="BusLog4G_Bat_IO_v3" set FLASH_SIZE=16MB& set SPIFFS_OFFSET=0x820000
     if /i "!DEVNAME!"=="BusLog_IO_UNI_v1"   set FLASH_SIZE=16MB& set SPIFFS_OFFSET=0x820000
 
-    esptool.exe --port %COMPORT% --baud 460800 --chip esp32 --after hard-reset ^
+    esptool.exe --port %COMPORT% --baud 460800 --chip !CHIP! --after hard-reset ^
       write-flash --flash-mode dio --flash-size !FLASH_SIZE! ^
-      0x1000  firmware\!DEVNAME!\bootloader.bin ^
+      !BL_OFFSET!  firmware\!DEVNAME!\bootloader.bin ^
       0x8000  firmware\!DEVNAME!\partitions.bin ^
       0x10000 firmware\!DEVNAME!\firmware.bin
 ) else (
-    esptool.exe --port %COMPORT% --baud 460800 --chip esp32 --after hard-reset ^
+    esptool.exe --port %COMPORT% --baud 460800 --chip !CHIP! --after hard-reset ^
       write-flash 0x10000 firmware\!DEVNAME!\firmware.bin
 )
 
