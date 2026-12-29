@@ -64,3 +64,17 @@ TROUBLESHOOTING
 "Monitor shows garbage"
   -> Normal on first boot sometimes
   -> Wait for device to finish init
+
+RASPBERRY PI / LINUX
+--------------------
+Same flow as flash.bat, using flash.sh + monitor.py and the same firmware\ folder.
+
+Setup (once):  pip install esptool pyserial   (user must be in the dialout group)
+Run:           ./flash.sh        (opens inside tmux if installed)
+
+- ENTER = flash next device, M = monitor only (no flash/reset), X = exit
+- Q + Enter stops the monitor, R + Enter resets the device
+- Scroll back: Ctrl+B then [  (PageUp/arrows, q to exit)
+- Chip (ESP32 / ESP32-S3) is read from bootloader.bin, same as flash.bat
+- Logs: logs/flash_DATE.log, logs/batch_DATE.csv (one row per unit with MAC),
+        logs/units/<MAC>_<date>_<time>.log (full serial log per unit)
